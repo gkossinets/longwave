@@ -156,13 +156,16 @@ private fun AlarmEditor(vm: AppViewModel, existing: AlarmGroup?, onDismiss: () -
     var enabled by remember { mutableStateOf(base?.enabled ?: true) }
     var pickTime by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var confirmDiscard by remember { mutableStateOf(false) }
     // Snapshot of the opening values; volume is compared as Int because the slider yields fractional floats.
     val initial = remember { listOf(time, days, rooms, sound, volume.toInt(), durationMin, enabled) }
     val changed = listOf(time, days, rooms, sound, volume.toInt(), durationMin, enabled) != initial
     // A new alarm's defaults are already savable; an existing one needs an edit before Save means anything.
     val canSave = rooms.isNotEmpty() && (existing == null || changed)
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    // Back gesture is easy to trigger by accident, so it asks before throwing edits away.
+    // The Cancel button is a deliberate choice and closes without asking.
+    Dialog(onDismissRequest = { if (changed) confirmDiscard = true else onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -267,6 +270,15 @@ private fun AlarmEditor(vm: AppViewModel, existing: AlarmGroup?, onDismiss: () -
             confirmButton = { TextButton(onClick = { time = LocalTime.of(st.hour, st.minute); pickTime = false }) { Text("OK") } },
             dismissButton = { TextButton(onClick = { pickTime = false }) { Text("Cancel") } },
             text = { TimePicker(state = st) },
+        )
+    }
+    if (confirmDiscard) {
+        AlertDialog(
+            onDismissRequest = { confirmDiscard = false },
+            title = { Text("Discard changes?") },
+            text = { Text("Your changes to this alarm haven't been saved.") },
+            confirmButton = { TextButton(onClick = { confirmDiscard = false; onDismiss() }) { Text("Discard") } },
+            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Keep editing") } },
         )
     }
     if (confirmDelete && existing != null) {
