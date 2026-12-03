@@ -156,6 +156,11 @@ private fun AlarmEditor(vm: AppViewModel, existing: AlarmGroup?, onDismiss: () -
     var enabled by remember { mutableStateOf(base?.enabled ?: true) }
     var pickTime by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    // Snapshot of the opening values; volume is compared as Int because the slider yields fractional floats.
+    val initial = remember { listOf(time, days, rooms, sound, volume.toInt(), durationMin, enabled) }
+    val changed = listOf(time, days, rooms, sound, volume.toInt(), durationMin, enabled) != initial
+    // A new alarm's defaults are already savable; an existing one needs an edit before Save means anything.
+    val canSave = rooms.isNotEmpty() && (existing == null || changed)
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
@@ -231,7 +236,7 @@ private fun AlarmEditor(vm: AppViewModel, existing: AlarmGroup?, onDismiss: () -
                     OutlinedButton(onClick = onDismiss) { Text("Cancel") }
                     // Save sits on the right, within easy reach of a right thumb.
                     Spacer(Modifier.weight(1f))
-                    Button(enabled = rooms.isNotEmpty(), onClick = {
+                    Button(enabled = canSave, onClick = {
                         val station = vm.myStations.firstOrNull { it.id == sound }
                         val (uri, meta, mode) = when {
                             sound == KEEP && base != null -> Triple(base.programUri, base.programMetaData, base.playMode)
