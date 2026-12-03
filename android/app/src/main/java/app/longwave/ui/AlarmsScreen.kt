@@ -53,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -160,17 +161,27 @@ private fun AlarmEditor(vm: AppViewModel, existing: AlarmGroup?, onDismiss: () -
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(if (existing == null) "New alarm" else "Edit alarm", style = MaterialTheme.typography.titleLarge)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (existing == null) "New alarm" else "Edit alarm", Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleLarge)
+                    // Zero end padding keeps the label flush with the right content edge.
+                    if (existing != null) TextButton(onClick = { confirmDelete = true },
+                        contentPadding = PaddingValues(start = 12.dp, end = 0.dp)) {
+                        Text("Delete", color = MaterialTheme.colorScheme.error)
+                    }
+                }
 
                 Text(showTime(time), fontSize = 48.sp, modifier = Modifier.clickable { pickTime = true })
 
                 Section("Repeat")
-                Chips {
+                // Equal-weight chips so all seven days always share one row, even on narrow screens.
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Recurrence.uiDays.forEach { (code, label) ->
                         FilterChip(
                             selected = code in days,
                             onClick = { days = if (code in days) days - code else days + code },
-                            label = { Text(label) },
+                            label = { Text(label, Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
+                            modifier = Modifier.weight(1f),
                         )
                     }
                 }
@@ -216,7 +227,10 @@ private fun AlarmEditor(vm: AppViewModel, existing: AlarmGroup?, onDismiss: () -
                 }
 
                 HorizontalDivider()
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(onClick = onDismiss) { Text("Cancel") }
+                    // Save sits on the right, within easy reach of a right thumb.
+                    Spacer(Modifier.weight(1f))
                     Button(enabled = rooms.isNotEmpty(), onClick = {
                         val station = vm.myStations.firstOrNull { it.id == sound }
                         val (uri, meta, mode) = when {
@@ -235,11 +249,6 @@ private fun AlarmEditor(vm: AppViewModel, existing: AlarmGroup?, onDismiss: () -
                         ))
                         onDismiss()
                     }) { Text("Save") }
-                    OutlinedButton(onClick = onDismiss) { Text("Cancel") }
-                    Spacer(Modifier.weight(1f))
-                    if (existing != null) TextButton(onClick = { confirmDelete = true }) {
-                        Text("Delete", color = MaterialTheme.colorScheme.error)
-                    }
                 }
                 Spacer(Modifier.height(24.dp))
             }
