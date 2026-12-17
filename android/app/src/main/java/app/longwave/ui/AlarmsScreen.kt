@@ -64,11 +64,32 @@ import app.longwave.AppViewModel
 import app.longwave.sonos.Recurrence
 import app.longwave.sonos.SonosControl
 import java.time.LocalTime
+import java.time.chrono.IsoChronology
 import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeFormatterBuilder
 import java.time.format.FormatStyle
+import java.util.Locale
 
 private fun parseTime(s: String): LocalTime = runCatching { LocalTime.parse(s) }.getOrDefault(LocalTime.of(7, 0))
-private fun showTime(t: LocalTime): String = t.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
+/**
+ * Formats an alarm time honoring the system 12/24-hour setting, which a locale-only
+ * formatter ignores (en-US would always give "2:15 PM").
+ */
+internal fun formatAlarmTime(t: LocalTime, is24Hour: Boolean, locale: Locale): String {
+    val pattern = if (is24Hour) "HH:mm" else {
+        val localized = DateTimeFormatterBuilder.getLocalizedDateTimePattern(
+            null, FormatStyle.SHORT, IsoChronology.INSTANCE, locale)
+        // A 24-hour locale (e.g. de-DE) has no 12-hour pattern to borrow, so fall back.
+        if ('h' in localized || 'K' in localized) localized else "h:mm a"
+    }
+    return t.format(DateTimeFormatter.ofPattern(pattern, locale))
+}
+
+@Composable
+private fun showTime(t: LocalTime): String {
+    val ctx = LocalContext.current
+    return formatAlarmTime(t, DateFormat.is24HourFormat(ctx), Locale.getDefault())
+}
 
 @Composable
 fun AlarmsScreen(vm: AppViewModel) {
